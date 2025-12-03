@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Open Form — getting location...</title>
+  <style>
+    body{font-family:Inter,system-ui,Arial;margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#f6f8fb}
+    .card{background:#fff;padding:20px;border-radius:10px;box-shadow:0 8px 30px rgba(20,30,50,0.07);max-width:520px;text-align:center}
+    .small{color:#555;font-size:0.95rem;margin-top:8px}
+    button{margin-top:12px;padding:8px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Preparing the form…</h2>
+    <p class="small">This page asks for your location and then opens the Google Form with the Location field prefilled.</p>
+    <div id="status" class="small">Requesting permission to access location…</div>
+    <div style="margin-top:12px">
+      <button id="retry" style="display:none">Try again</button>
+    </div>
+  </div>
+
+<script>
+  // ====== CONFIGURED FOR YOUR FORM ======
+  const FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSezE-3L9CAIjzJ6WFHbiJH7gxjlIg6EMUw_cS5ZN3a72NyBtg/viewform";
+  const ENTRY_LOCATION = "entry.743091876"; // Location field id (single combined field)
+  // =====================================
+
+  const status = document.getElementById('status');
+  const retryBtn = document.getElementById('retry');
+
+  retryBtn.addEventListener('click', () => {
+    retryBtn.style.display = 'none';
+    status.textContent = 'Requesting permission to access location…';
+    requestLocation();
+  });
+
+  function urlWithParams(base, params) {
+    const u = new URL(base);
+    if (!u.searchParams.has('usp')) u.searchParams.set('usp','pp_url');
+    Object.keys(params).forEach(k => { if (params[k] !== "") u.searchParams.set(k, params[k]); });
+    return u.toString();
+  }
+
+  function requestLocation() {
+    if (!navigator.geolocation) {
+      status.textContent = "Geolocation not supported by this browser.";
+      showContinue();
+      return;
+    }
+
+    // moderate timeout; set enableHighAccuracy: true if you prefer GPS-level accuracy (slower)
+    const options = { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 };
+    navigator.geolocation.getCurrentPosition(success, failure, options);
+  }
+
+  function success(pos) {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const acc = pos.coords.accuracy; // meters
+    // Build a single string similar to what you had previously
+    const locString = `${lat},${lng} (±${acc})`;
+
+    status.textContent = `Got location: ${lat.toFixed(6)}, ${lng.toFixed(6)} — opening form…`;
+
+    const params = {};
+    params[ENTRY_LOCATION] = locString;
+
+    const prefilled = urlWithParams(FORM_BASE_URL, params);
+
+    // small delay so user sees the message then redirect
+    setTimeout(() => window.location.href = prefilled, 700);
+  }
+
+  function failure(err) {
+    console.warn("Geolocation error:", err);
+    status.textContent = "Couldn't get location (denied, blocked, or timed out). You can continue without location.";
+    showContinue();
+  }
+
+  function showContinue() {
+    retryBtn.style.display = 'inline-block';
+    const continueBtn = document.createElement('button');
+    continueBtn.textContent = 'Open form without location';
+    continueBtn.onclick = () => window.location.href = FORM_BASE_URL;
+    document.querySelector('.card').appendChild(continueBtn);
+  }
+
+  // Start on load
+  requestLocation();
+</script>
+</body>
+</html>
